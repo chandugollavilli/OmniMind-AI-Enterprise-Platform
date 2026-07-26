@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🚀 OmniMind AI Enterprise Platform
+# 🧠 OmniMind AI Enterprise Platform
 
 ### The Enterprise AI Operating System
 
@@ -23,10 +23,63 @@ An enterprise-grade, multi-tenant AI platform that combines AI Chat, Document In
 
 # 📖 Overview
 
-OmniMind AI is an enterprise-grade AI platform designed to centralise AI-powered workflows, document intelligence, autonomous agents, enterprise integrations, and knowledge management into one scalable system.
+OmniMind AI is an enterprise-grade AI platform designed to centralise AI-powered workflows, document intelligence, autonomous agents, enterprise integrations, and knowledge management into one scalable platform.
 
-Unlike traditional AI chatbots, OmniMind AI acts as an **AI Operating System**, enabling organisations to deploy intelligent AI agents, automate business workflows, connect enterprise applications, and securely search organisational knowledge.
+Unlike traditional AI chatbots, OmniMind AI functions as an **Enterprise AI Operating System**, enabling organisations to deploy intelligent AI agents, automate workflows, securely search organisational knowledge, and integrate with enterprise applications through a unified interface.
 
+---
+
+## 🖥️ Platform Preview
+
+### Dashboard
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/ce0545a5-49b7-4147-8e42-cb7b6d1e8898" width="90%">
+</p>
+
+---
+
+## 📸 Application Screenshots
+
+<table>
+<tr>
+<td align="center">
+<b>AI Chat Workspace</b><br><br>
+<img src="https://github.com/user-attachments/assets/ee05b749-308f-4a1f-a47b-8f5afd9f0dba" width="100%">
+</td>
+
+<td align="center">
+<b>Mission Control</b><br><br>
+<img src="https://github.com/user-attachments/assets/cab1dd5f-7dc7-4ece-8127-4b6424bd5bc5" width="100%">
+</td>
+</tr>
+
+<tr>
+<td align="center">
+<b>Document Intelligence</b><br><br>
+<img src="https://github.com/user-attachments/assets/d5b898de-84eb-4803-b71b-fe40750049a9" width="100%">
+</td>
+
+<td align="center">
+<b>Universal Connectors</b><br><br>
+<img src="https://github.com/user-attachments/assets/e2a8f34e-dc59-4a3d-8619-6c16c1e88e5a" width="100%">
+</td>
+</tr>
+
+<tr>
+<td align="center">
+<b>Plugin Marketplace</b><br><br>
+<img src="https://github.com/user-attachments/assets/3395dcf0-2697-4ceb-b4f0-4d88e2857d53" width="100%">
+</td>
+
+<td align="center">
+<b>Analytics Dashboard</b><br><br>
+<img src="https://github.com/user-attachments/assets/654bc1bc-2e22-43dd-8e08-d5d90ecd9648" width="100%">
+</td>
+</tr>
+</table>
+
+---
 ---
 
 # 🎯 Key Features
@@ -462,6 +515,10 @@ See the `LICENSE` file for details.
 **Chandu Gollavilli**
 
 System Administrator | AI Platform Engineer | DevSecOps Enthusiast
+
+Email id : chandugollavilli66@gmail.com
+
+Linkedin : https://www.linkedin.com/in/chandragollavilli/
 
 GitHub: https://github.com/chandugollavilli
 
