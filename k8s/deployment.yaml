@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omnimind-backend
+  namespace: omnimind-production
+  labels:
+    app: omnimind-backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: omnimind-backend
+  template:
+    metadata:
+      labels:
+        app: omnimind-backend
+    spec:
+      containers:
+        - name: backend
+          image: omnimind/backend:1.0.0-rc1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: omnimind-config
+            - secretRef:
+                name: omnimind-secrets
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /readiness
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /liveness
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omnimind-worker
+  namespace: omnimind-production
+  labels:
+    app: omnimind-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: omnimind-worker
+  template:
+    metadata:
+      labels:
+        app: omnimind-worker
+    spec:
+      containers:
+        - name: worker
+          image: omnimind/backend:1.0.0-rc1
+          command: ["node", "dist/server.js"]
+          env:
+            - name: WORKER_MODE
+              value: "true"
+          envFrom:
+            - configMapRef:
+                name: omnimind-config
+            - secretRef:
+                name: omnimind-secrets
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 2Gi

@@ -1,0 +1,668 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                String            @id @default(uuid())
+  email             String            @unique
+  passwordHash      String?
+  firstName         String
+  lastName          String
+  avatarUrl         String?
+  role              String            @default("MEMBER")
+  isVerified        Boolean           @default(false)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  sessions          Session[]
+  memberships       WorkspaceMember[]
+  chatSessions      ChatSession[]
+  auditLogs         AuditLog[]
+  documents         Document[]
+  agents            Agent[]
+  agentRuns         AgentRun[]
+  workflowTemplates WorkflowTemplate[]
+  workflowRuns      WorkflowRun[]
+  agentMemories     AgentMemory[]
+  missions          Mission[]
+  orgMemberships    OrgMembership[]
+  developerAccount  DeveloperAccount?
+
+  @@index([email])
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshToken String   @unique
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Workspace {
+  id        String            @id @default(uuid())
+  name      String
+  orgId     String?
+  org       Organization?     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  members   WorkspaceMember[]
+  projects  Project[]
+}
+
+model WorkspaceMember {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        String    @default("MEMBER")
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, userId])
+}
+
+model Project {
+  id           String        @id @default(uuid())
+  name         String
+  workspaceId  String
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chatSessions ChatSession[]
+  documents    Document[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([workspaceId])
+}
+
+model ChatSession {
+  id        String        @id @default(uuid())
+  title     String
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  modelName String
+  messages  ChatMessage[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([projectId])
+}
+
+model ChatMessage {
+  id               String      @id @default(uuid())
+  chatSessionId    String
+  chatSession      ChatSession @relation(fields: [chatSessionId], references: [id], onDelete: Cascade)
+  role             String
+  content          String
+  reasoningContent String?
+  createdAt        DateTime    @default(now())
+
+  @@index([chatSessionId])
+}
+
+model Document {
+  id          String          @id @default(uuid())
+  name        String
+  filePath    String
+  fileSize    Int
+  mimeType    String
+  status      String          @default("UPLOADED")
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  chunks      DocumentChunk[]
+
+  @@index([userId])
+  @@index([projectId])
+}
+
+model DocumentChunk {
+  id         String      @id @default(uuid())
+  documentId String
+  document   Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  content    String
+  pageNumber Int?
+  chunkIndex Int
+  createdAt  DateTime    @default(now())
+  embeddings Embedding[]
+
+  @@index([documentId])
+}
+
+model Embedding {
+  id        String        @id @default(uuid())
+  chunkId   String
+  chunk     DocumentChunk @relation(fields: [chunkId], references: [id], onDelete: Cascade)
+  vector    String
+  createdAt DateTime      @default(now())
+
+  @@index([chunkId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  details   String
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model Agent {
+  id           String     @id @default(uuid())
+  name         String
+  type         String
+  systemPrompt String
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  runs         AgentRun[]
+
+  @@index([userId])
+}
+
+model AgentRun {
+  id            String      @id @default(uuid())
+  agentId       String
+  agent         Agent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal          String
+  status        String      @default("PENDING")
+  workflowRunId String?
+  workflowRun   WorkflowRun? @relation(fields: [workflowRunId], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  steps         AgentStep[]
+
+  @@index([agentId])
+  @@index([userId])
+  @@index([workflowRunId])
+}
+
+model AgentStep {
+  id        String     @id @default(uuid())
+  runId     String
+  run       AgentRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+  thought   String
+  status    String     @default("PENDING")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  toolCalls ToolCall[]
+
+  @@index([runId])
+}
+
+model ToolCall {
+  id        String    @id @default(uuid())
+  stepId    String
+  step      AgentStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  toolName  String
+  input     String
+  output    String?
+  createdAt DateTime  @default(now())
+
+  @@index([stepId])
+}
+
+model ToolRegistry {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String
+  inputSchema String   // Stringified JSON Schema
+  version     String
+  status      String   @default("HEALTHY") // HEALTHY, UNHEALTHY
+  createdAt   DateTime @default(now())
+}
+
+model WorkflowTemplate {
+  id          String        @id @default(uuid())
+  name        String
+  description String
+  steps       String        // Stringified JSON array of steps
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  runs        WorkflowRun[]
+
+  @@index([userId])
+}
+
+model WorkflowRun {
+  id         String            @id @default(uuid())
+  templateId String?
+  template   WorkflowTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  userId     String
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status     String            @default("PENDING") // PENDING, RUNNING, COMPLETED, FAILED
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  agentRuns  AgentRun[]
+
+  @@index([templateId])
+  @@index([userId])
+}
+
+model AgentMemory {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String
+  value     String
+  type      String   // CONVERSATION, WORKSPACE, AGENT, USER_PREFERENCE
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, key, type])
+  @@index([userId])
+}
+
+model Mission {
+  id          String             @id @default(uuid())
+  name        String
+  goal        String
+  status      String             @default("PENDING") // PENDING, RUNNING, COMPLETED, FAILED, PAUSED
+  userId      String
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  steps       MissionStep[]
+  artifacts   MissionArtifact[]
+  logs        MissionLog[]
+  approvals   ApprovalRequest[]
+
+  @@index([userId])
+}
+
+model MissionStep {
+  id          String             @id @default(uuid())
+  missionId   String
+  mission     Mission            @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  type        String             // RESEARCH, ANALYSIS, CODING, WRITING, PLANNING, REVIEW
+  status      String             @default("PENDING") // PENDING, RUNNING, COMPLETED, FAILED, WAITING_APPROVAL
+  output      String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([missionId])
+}
+
+model MissionArtifact {
+  id          String             @id @default(uuid())
+  missionId   String
+  mission     Mission            @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  name        String
+  fileType    String             // PDF, PPTX, DOCX, XLSX, MD, CSV, SQL, JSON
+  filePath    String
+  fileSize    Int
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  versions    ArtifactVersion[]
+
+  @@index([missionId])
+}
+
+model ArtifactVersion {
+  id            String          @id @default(uuid())
+  artifactId    String
+  artifact      MissionArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  filePath      String
+  fileSize      Int
+  createdAt     DateTime        @default(now())
+
+  @@index([artifactId])
+}
+
+model MissionLog {
+  id          String   @id @default(uuid())
+  missionId   String
+  mission     Mission  @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  level       String   // INFO, WARN, ERROR
+  message     String
+  createdAt   DateTime @default(now())
+
+  @@index([missionId])
+}
+
+model ApprovalRequest {
+  id          String      @id @default(uuid())
+  missionId   String
+  mission     Mission     @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  stepId      String?
+  title       String
+  description String
+  status      String      @default("PENDING") // PENDING, APPROVED, REJECTED
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([missionId])
+}
+
+model Organization {
+  id            String             @id @default(uuid())
+  name          String
+  slug          String             @unique
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  memberships   OrgMembership[]
+  workspaces    Workspace[]
+  apiKeys       ApiKey[]
+  usageRecords  UsageRecord[]
+  subscription  Subscription?
+  invoices      Invoice[]
+  auditEvents   AuditEvent[]
+}
+
+model OrgMembership {
+  id        String       @id @default(uuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String       @default("MEMBER") // OWNER, ADMIN, MANAGER, MEMBER, GUEST
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([orgId, userId])
+}
+
+model ApiKey {
+  id          String       @id @default(uuid())
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  key         String       @unique
+  name        String
+  createdAt   DateTime     @default(now())
+  expiresAt   DateTime?
+}
+
+model UsageRecord {
+  id        String       @id @default(uuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  feature   String       // LLM_TOKENS, RAG_UPLOADS, AGENT_RUNS
+  quantity  Int
+  createdAt DateTime     @default(now())
+}
+
+model Subscription {
+  id        String       @id @default(uuid())
+  orgId     String       @unique
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  plan      String       @default("FREE") // FREE, PRO, ENTERPRISE
+  status    String       @default("ACTIVE") // ACTIVE, CANCELED, PAST_DUE
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model Invoice {
+  id        String       @id @default(uuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  amount    Int
+  status    String       // PAID, UNPAID
+  createdAt DateTime     @default(now())
+}
+
+model AuditEvent {
+  id        String       @id @default(uuid())
+  userId    String?
+  orgId     String?
+  org       Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  action    String
+  details   String       // JSON payload
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime     @default(now())
+}
+
+model BackgroundJob {
+  id        String   @id @default(uuid())
+  taskName  String
+  payload   String
+  status    String   @default("PENDING") // PENDING, PROCESSING, COMPLETED, FAILED
+  attempts  Int      @default(0)
+  error     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model NotificationQueue {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String   // EMAIL, SYSTEM
+  recipient String
+  subject   String
+  body      String
+  status    String   @default("PENDING") // PENDING, SENT, FAILED
+  createdAt DateTime @default(now())
+}
+
+model ConnectorProvider {
+  id          String             @id @default(uuid())
+  name        String
+  type        String             // GITHUB, GOOGLE_DRIVE, SLACK, NOTION, DATABASE
+  status      String             @default("ACTIVE")
+  createdAt   DateTime           @default(now())
+  accounts    ConnectorAccount[]
+  versions    ConnectorVersion[]
+}
+
+model ConnectorAccount {
+  id          String             @id @default(uuid())
+  orgId       String
+  providerId  String
+  provider    ConnectorProvider  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  status      String             @default("CONNECTED") // CONNECTED, ERROR, DISCONNECTED
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  tokens      ConnectorToken[]
+  syncJobs    ConnectorSyncJob[]
+  events      ConnectorEvent[]
+
+  @@index([orgId])
+}
+
+model ConnectorToken {
+  id          String           @id @default(uuid())
+  accountId   String
+  account     ConnectorAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  tokenType   String           // ACCESS, REFRESH
+  encryptedValue String
+  expiresAt   DateTime?
+  createdAt   DateTime         @default(now())
+}
+
+model ConnectorSyncJob {
+  id          String           @id @default(uuid())
+  accountId   String
+  account     ConnectorAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  status      String           @default("PENDING") // PENDING, RUNNING, COMPLETED, FAILED
+  syncType    String           // FULL, INCREMENTAL
+  startedAt   DateTime?
+  completedAt DateTime?
+  error       String?
+  createdAt   DateTime         @default(now())
+  logs        ConnectorSyncLog[]
+}
+
+model ConnectorEvent {
+  id          String           @id @default(uuid())
+  accountId   String
+  account     ConnectorAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  eventType   String           // WEBHOOK, SCHEDULER
+  payload     String
+  createdAt   DateTime         @default(now())
+}
+
+model MarketplacePackage {
+  id            String             @id @default(uuid())
+  name          String
+  description   String
+  type          String             // AGENT, WORKFLOW, CONNECTOR, THEME
+  downloads     Int                @default(0)
+  createdAt     DateTime           @default(now())
+  categoryId    String?
+  category      MarketplaceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  versions      PackageVersion[]
+  installations PluginInstallation[]
+  reviews       PluginReview[]
+  dependencies  PluginDependency[]
+  license       License?
+}
+
+model PackageVersion {
+  id          String             @id @default(uuid())
+  packageId   String
+  package     MarketplacePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  version     String
+  codeUrl     String
+  createdAt   DateTime           @default(now())
+}
+
+model PluginInstallation {
+  id          String             @id @default(uuid())
+  orgId       String
+  packageId   String
+  package     MarketplacePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  status      String             @default("ACTIVE")
+  installedAt DateTime           @default(now())
+
+  @@index([orgId])
+}
+
+model DeveloperApp {
+  id          String             @id @default(uuid())
+  orgId       String
+  name        String
+  clientId    String             @unique
+  clientSecret String
+  redirectUri String
+  createdAt   DateTime           @default(now())
+
+  @@index([orgId])
+}
+
+model WebhookEndpoint {
+  id          String             @id @default(uuid())
+  orgId       String
+  url         String
+  secret      String
+  status      String             @default("ACTIVE")
+  createdAt   DateTime           @default(now())
+
+  @@index([orgId])
+}
+
+model KnowledgeVersion {
+  id          String             @id @default(uuid())
+  documentId  String
+  version     Int                @default(1)
+  hash        String
+  updatedAt   DateTime           @default(now())
+}
+
+model ConnectorVersion {
+  id           String             @id @default(uuid())
+  providerId   String
+  provider     ConnectorProvider  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  version      String
+  manifest     String             // JSON string of config parameters and capabilities
+  createdAt    DateTime           @default(now())
+}
+
+model ConnectorSyncLog {
+  id           String             @id @default(uuid())
+  jobId        String
+  job          ConnectorSyncJob   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  level        String             // INFO, WARN, ERROR
+  message      String
+  createdAt    DateTime           @default(now())
+}
+
+model DeveloperAccount {
+  id           String             @id @default(uuid())
+  userId       String             @unique
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publisherName String            @unique
+  verified     Boolean            @default(false)
+  createdAt    DateTime           @default(now())
+}
+
+model MarketplaceCategory {
+  id           String             @id @default(uuid())
+  name         String             @unique
+  slug         String             @unique
+  packages     MarketplacePackage[]
+}
+
+model PluginReview {
+  id           String             @id @default(uuid())
+  packageId    String
+  package      MarketplacePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  userId       String
+  rating       Int                // 1 to 5 stars
+  comment      String
+  createdAt    DateTime           @default(now())
+}
+
+model PluginDependency {
+  id             String             @id @default(uuid())
+  packageId      String
+  package        MarketplacePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  dependencyName String
+  minVersion     String
+}
+
+model License {
+  id           String             @id @default(uuid())
+  packageId    String             @unique
+  package      MarketplacePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  licenseType  String             // MIT, Apache, Commercial
+  priceCents   Int                @default(0)
+}
+
+model Secret {
+  id           String             @id @default(uuid())
+  orgId        String
+  name         String
+  encryptedValue String
+  iv           String
+  tag          String
+  version      Int                @default(1)
+  expiresAt    DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model EventLog {
+  id           String             @id @default(uuid())
+  eventType    String             // ConnectorInstalled, SyncCompleted, etc.
+  payload      String             // JSON payload
+  createdAt    DateTime           @default(now())
+}

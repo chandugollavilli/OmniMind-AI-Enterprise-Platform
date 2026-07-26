@@ -1,0 +1,103 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: omnimind_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-omnimind_db}
+      POSTGRES_USER: ${POSTGRES_USER:-omnimind_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_prod_password_2026}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U omnimind_admin -d omnimind_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - omnimind_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: omnimind_redis
+    restart: always
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis_secure_pass_2026}
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - omnimind_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: omnimind_backend
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-omnimind_admin}:${POSTGRES_PASSWORD:-secure_prod_password_2026}@postgres:5432/${POSTGRES_DB:-omnimind_db}?schema=public&connection_limit=30
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_secure_pass_2026}@redis:6379
+      JWT_SECRET: ${JWT_SECRET:-production_jwt_super_secret_key_2026}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-production_jwt_refresh_super_secret_key_2026}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - omnimind_net
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: omnimind_worker
+    restart: always
+    command: ["node", "dist/server.js"]
+    environment:
+      NODE_ENV: production
+      WORKER_MODE: "true"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-omnimind_admin}:${POSTGRES_PASSWORD:-secure_prod_password_2026}@postgres:5432/${POSTGRES_DB:-omnimind_db}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_secure_pass_2026}@redis:6379
+    depends_on:
+      backend:
+        condition: service_started
+    networks:
+      - omnimind_net
+
+  nginx:
+    image: nginx:alpine
+    container_name: omnimind_nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+    networks:
+      - omnimind_net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  omnimind_net:
+    driver: bridge
